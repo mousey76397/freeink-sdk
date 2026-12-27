@@ -105,15 +105,18 @@
 #ifndef FREEINK_DEVICE_E1001
 #define FREEINK_DEVICE_E1001 0
 #endif
+#ifndef FREEINK_DEVICE_DIY426
+#define FREEINK_DEVICE_DIY426 0
+#endif
 
 // --- 2) Coherence: exactly one MCU family, at least one device ---------------
 #if !(FREEINK_DEVICE_X4 || FREEINK_DEVICE_X3 || FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_X4CLASSIC || FREEINK_DEVICE_M5 || \
       FREEINK_DEVICE_MURPHY || FREEINK_DEVICE_SILKSCREEN || FREEINK_DEVICE_LILYGO || FREEINK_DEVICE_M5PAPER ||               \
       FREEINK_DEVICE_STICKY || FREEINK_DEVICE_PAPERMONO || FREEINK_DEVICE_PAPERS3 || FREEINK_DEVICE_MURPHY_M4 ||         \
       FREEINK_DEVICE_EEGO_A4 || FREEINK_DEVICE_ONEPAGE || FREEINK_DEVICE_WS397 || FREEINK_DEVICE_METALIO_EINK4 || \
-      FREEINK_DEVICE_PICCO || FREEINK_DEVICE_METALIO_EINK4_PLUS || FREEINK_DEVICE_E1001)
+      FREEINK_DEVICE_PICCO || FREEINK_DEVICE_METALIO_EINK4_PLUS || FREEINK_DEVICE_E1001 || FREEINK_DEVICE_DIY426)
 #error \
-    "FreeInk: no device selected. Pass at least one -DFREEINK_DEVICE_<NAME> (X4, X3, X4PRO, X4CLASSIC, M5, MURPHY, SILKSCREEN, LILYGO, M5PAPER, STICKY, PAPERMONO, PAPERS3, MURPHY_M4, EEGO_A4, ONEPAGE, WS397, METALIO_EINK4, PICCO, METALIO_EINK4_PLUS, E1001) in your build env — see platformio.sample.ini."
+    "FreeInk: no device selected. Pass at least one -DFREEINK_DEVICE_<NAME> (X4, X3, X4PRO, X4CLASSIC, M5, MURPHY, SILKSCREEN, LILYGO, M5PAPER, STICKY, PAPERMONO, PAPERS3, MURPHY_M4, EEGO_A4, ONEPAGE, WS397, METALIO_EINK4, PICCO, METALIO_EINK4_PLUS, E1001, DIY426) in your build env — see platformio.sample.ini."
 #endif
 // Each device belongs to one MCU family; a binary targets exactly one. X3/X4 are
 // ESP32-C3; M5 PaperColor/Murphy/Silkscreen/LilyGo are ESP32-S3; M5Paper v1.1 is the
@@ -126,7 +129,7 @@
   (FREEINK_DEVICE_M5 || FREEINK_DEVICE_MURPHY || FREEINK_DEVICE_SILKSCREEN || FREEINK_DEVICE_LILYGO ||        \
    FREEINK_DEVICE_STICKY || FREEINK_DEVICE_X4PRO || FREEINK_DEVICE_X4CLASSIC || FREEINK_DEVICE_PAPERMONO ||  \
    FREEINK_DEVICE_PAPERS3 || FREEINK_DEVICE_MURPHY_M4 || FREEINK_DEVICE_EEGO_A4 || FREEINK_DEVICE_WS397 || FREEINK_DEVICE_METALIO_EINK4 || \
-   FREEINK_DEVICE_PICCO || FREEINK_DEVICE_E1001)
+   FREEINK_DEVICE_PICCO || FREEINK_DEVICE_E1001 || FREEINK_DEVICE_DIY426)
 #define FREEINK_MCU_ESP32 (FREEINK_DEVICE_M5PAPER)
 #define FREEINK_MCU_S31 (FREEINK_DEVICE_METALIO_EINK4_PLUS)
 #if (FREEINK_MCU_C3 + FREEINK_MCU_C61 + FREEINK_MCU_S3 + FREEINK_MCU_ESP32 + FREEINK_MCU_S31) != 1
@@ -143,7 +146,7 @@
 // references — see docs/xteink-x4pro-support.md.
 #if FREEINK_DEVICE_X4 || FREEINK_DEVICE_SILKSCREEN || FREEINK_DEVICE_STICKY || FREEINK_DEVICE_X4PRO || \
     FREEINK_DEVICE_X4CLASSIC || FREEINK_DEVICE_MURPHY_M4 || FREEINK_DEVICE_ONEPAGE || FREEINK_DEVICE_WS397 || FREEINK_DEVICE_METALIO_EINK4 || \
-    FREEINK_DEVICE_PICCO
+    FREEINK_DEVICE_PICCO || FREEINK_DEVICE_DIY426
 #define FREEINK_DRIVER_SSD1677 1
 #else
 #define FREEINK_DRIVER_SSD1677 0
@@ -532,6 +535,7 @@ enum class Board : uint8_t {
                 // firmware.
   MetalioEInk4Plus,  // ESP32-S31, E0470A14-AF 1216x684 raw parallel (EPDiy), FT6336U, TCA9555
   SeeedE1001,   // Seeed reTerminal E1001: ESP32-S3, UC8179 7.5" 800x480 SPI panel, 3 keys, microSD over SPI
+  Diy426,       // DIY build: ESP32-S3 DevKitC N16R8 + Waveshare 4.26" HAT (SSD1677), SPI microSD, 5 keys
   DeLink [[deprecated("renamed to Board::Silkscreen")]] = Silkscreen,
 };
 
@@ -2094,6 +2098,40 @@ constexpr BoardProfile SEEED_E1001 = {
     // latch0 = GPIO21, the battery-divider enable: must be HIGH for the ADC reading to mean anything.
     {21, PIN_UNASSIGNED}};
 
+// --- DIY 4.26" reader: ESP32-S3 DevKitC-1 N16R8 + Waveshare 4.26" e-Paper HAT ---
+// Breadboard build. Panel is the Good Display GDEQ0426T82 (SSD1677, 800x480), the
+// same glass as the Xteink X4, so it runs the default SSD1677 config. The HAT's
+// PWR pin is tied to 3V3, so there is no panel power-enable GPIO.
+// SD is a plain 3.3 V SPI microSD module sharing SCK/MOSI with the panel.
+// Five active-low keys to GND (internal pull-ups). 10 MHz on both SPI devices
+// because the bus runs over breadboard jumpers.
+// Battery: none yet (PIN_UNASSIGNED). Planned: GPIO1 via a 100k/100k divider.
+constexpr BoardProfile DIY_426 = {
+    Board::Diy426,
+    "diy_426",
+    InputStyle::DigitalButtons,
+    DisplayController::SSD1677,
+    800,
+    480,
+    // SCK12 MOSI11 CS10 DC9 RST8 BUSY7; no power-enable pin.
+    {12, 11, 10, 9, 8, 7, PIN_UNASSIGNED},
+    10000000,
+    // {sclk, miso, mosi, cs, powerEnable, separateSpi, spiHz}
+    {12, 13, 11, 14, PIN_UNASSIGNED, false, 10000000},
+    // {back, confirm, left, right, up, down, power, powerActiveHigh}
+    {15, 6, PIN_UNASSIGNED, PIN_UNASSIGNED, 4, 5, 16, false},
+    PIN_UNASSIGNED,  // batteryAdc: not wired yet
+    PIN_UNASSIGNED,  // batteryChargeStatus
+    2.0f,
+    PIN_UNASSIGNED,  // usbDetect
+    NO_TOUCH,
+    NO_FRONTLIGHT,
+    NO_AUDIO,
+    NO_LEDS,
+    NO_FLIP,
+    NO_SDMMC,
+    NO_GAUGE};
+
 // --- Xteink X4 Pro — ESP32-S3, 800x480 EPD + GT911 touch + warm/cold frontlight ---
 // Recovered from the OEM flash dump (x4pro_flash_dump.bin); full evidence and confidence
 // levels in docs/xteink-x4pro-support.md. This is a DISTINCT device from the C3
@@ -2392,7 +2430,8 @@ constexpr uint32_t MAX_FRAMEBUFFER_BYTES = cmax(
                              cmax(FREEINK_DEVICE_METALIO_EINK4 ? panelBytes(METALIO_EINK4) : 0u,
                                   cmax(FREEINK_DEVICE_PICCO ? panelBytes(PICCO) : 0u,
                                        cmax(FREEINK_DEVICE_METALIO_EINK4_PLUS ? panelBytes(METALIO_EINK4_PLUS) : 0u,
-                                            FREEINK_DEVICE_E1001 ? panelBytes(SEEED_E1001) : 0u)))))))));
+                                            cmax(FREEINK_DEVICE_E1001 ? panelBytes(SEEED_E1001) : 0u,
+                                                 FREEINK_DEVICE_DIY426 ? panelBytes(DIY_426) : 0u))))))))));
 
 // Compile-time default device — the profile ACTIVE starts as. With a single
 // device in the build this is the only device; with several same-MCU devices it
@@ -2403,6 +2442,8 @@ constexpr BoardProfile DEFAULT_DEVICE = METALIO_EINK4;
 constexpr BoardProfile DEFAULT_DEVICE = METALIO_EINK4_PLUS;
 #elif FREEINK_DEVICE_E1001
 constexpr BoardProfile DEFAULT_DEVICE = SEEED_E1001;
+#elif FREEINK_DEVICE_DIY426
+constexpr BoardProfile DEFAULT_DEVICE = DIY_426;
 #elif FREEINK_DEVICE_WS397
 constexpr BoardProfile DEFAULT_DEVICE = WS_EPAPER_397;
 #elif FREEINK_DEVICE_PICCO
@@ -2611,6 +2652,11 @@ inline bool selectDevice(Board which) {
       ACTIVE = SEEED_E1001;
       break;
 #endif
+#if FREEINK_DEVICE_DIY426
+    case Board::Diy426:
+      ACTIVE = DIY_426;
+      break;
+#endif
     default:
       return false;
   }
@@ -2639,6 +2685,7 @@ inline bool isOnePage() { return ACTIVE.board == Board::OnePage; }
 inline bool isWsEpaper397() { return ACTIVE.board == Board::WsEpaper397; }
 inline bool isPicco() { return ACTIVE.board == Board::Picco; }
 inline bool isSeeedE1001() { return ACTIVE.board == Board::SeeedE1001; }
+inline bool isDiy426() { return ACTIVE.board == Board::Diy426; }
 inline bool hasTouch() { return ACTIVE.touch.controller != TouchController::None; }
 inline bool hasHomeKey() { return ACTIVE.touch.hasHomeKey; }
 // Front Left/Right keys. Their absence means a side rocker (three side keys +
