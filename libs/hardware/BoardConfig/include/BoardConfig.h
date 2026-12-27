@@ -2105,7 +2105,8 @@ constexpr BoardProfile SEEED_E1001 = {
 // SD is a plain 3.3 V SPI microSD module sharing SCK/MOSI with the panel.
 // Five active-low keys to GND (internal pull-ups). 10 MHz on both SPI devices
 // because the bus runs over breadboard jumpers.
-// Battery: none yet (PIN_UNASSIGNED). Planned: GPIO1 via a 100k/100k divider.
+// Battery: LiPo voltage from the charger's VBAT pin into GPIO1 through a
+// 100k/100k divider (x2).
 constexpr BoardProfile DIY_426 = {
     Board::Diy426,
     "diy_426",
@@ -2120,7 +2121,7 @@ constexpr BoardProfile DIY_426 = {
     {12, 13, 11, 14, PIN_UNASSIGNED, false, 10000000},
     // {back, confirm, left, right, up, down, power, powerActiveHigh}
     {15, 6, PIN_UNASSIGNED, PIN_UNASSIGNED, 4, 5, 16, false},
-    PIN_UNASSIGNED,  // batteryAdc: not wired yet
+    1,               // batteryAdc: GPIO1, 100k/100k divider from VBAT
     PIN_UNASSIGNED,  // batteryChargeStatus
     2.0f,
     PIN_UNASSIGNED,  // usbDetect
